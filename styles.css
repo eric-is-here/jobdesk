@@ -153,6 +153,16 @@ a { color: var(--green); }
 .ai-fields > .button { justify-self: start; }
 .ai-result { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .ai-result pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 0; padding: 12px; max-height: 480px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #f7f9f6; font: inherit; font-size: 14px; line-height: 1.55; }
+.mock-interview { display: grid; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mock-interview h4 { margin: 0; font-size: 15px; }
+.mock-transcript { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.mock-transcript:empty { display: none; }
+.mock-transcript li { padding: 10px 12px; border-left: 3px solid var(--green); background: #f7f9f6; font-size: 14px; }
+.mock-transcript .mock-answer { border-color: var(--line); background: #fff; }
+.mock-transcript p { margin-top: 4px; line-height: 1.55; white-space: pre-wrap; }
+#mock-form { display: grid; gap: 8px; }
+#mock-form label { font-size: 13px; font-weight: 650; }
+.mock-interview .button:disabled { opacity: .55; cursor: default; }
 
 .footer { display: flex; justify-content: space-between; gap: 14px; padding: 17px 0 26px; font-size: 12px; color: var(--muted); }
 .footer span span { color: #79877d; margin-inline: 4px; }

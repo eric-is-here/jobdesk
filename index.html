@@ -169,6 +169,7 @@
                   <option value="summary">Summarize the posting</option>
                   <option value="fit">Compare my experience</option>
                   <option value="interview">Prepare for an interview</option>
+                  <option value="simulation">Mock interview</option>
                   <option value="cover">Draft a cover letter</option>
                 </select>
                 <label for="ai-background">Your relevant experience <span id="ai-background-hint">(optional)</span></label>
@@ -177,12 +178,30 @@
                 <button type="button" class="button secondary" id="ai-description" hidden><svg class="icon"><use href="#edit"/></svg>Add job description</button>
               </div>
               <p class="ai-privacy" id="ai-privacy">Generating sends the job description, saved title, company, location, and the experience entered above to your provider. Personal notes are not sent.</p>
+              <p class="ai-privacy" id="mock-privacy" hidden>The job details, relevant experience, and interview answers are sent to your configured AI provider. The interview stays in this tab.</p>
               <div class="posting-actions">
-                <button type="submit" class="button primary" id="ai-generate" aria-describedby="ai-privacy"><svg class="icon"><use href="#sparkles"/></svg>Generate</button>
+                <button type="submit" class="button primary" id="ai-generate" aria-describedby="ai-privacy"><svg class="icon"><use href="#sparkles"/></svg><span id="ai-generate-label">Generate</span></button>
                 <button type="button" class="button secondary" id="ai-cancel" hidden>Cancel request</button>
               </div>
               <p class="form-message" id="ai-message" role="status" hidden></p>
             </form>
+            <section class="mock-interview" id="mock-interview" aria-labelledby="mock-heading" hidden>
+              <h4 id="mock-heading">Mock interview</h4>
+              <ol id="mock-transcript" class="mock-transcript" aria-label="Interview transcript" aria-live="polite"></ol>
+              <form id="mock-form" hidden>
+                <label for="mock-answer">Your answer</label>
+                <textarea class="text-input" id="mock-answer" rows="4" maxlength="6000" required></textarea>
+                <div class="posting-actions">
+                  <button type="submit" class="button primary" id="mock-send">Submit answer</button>
+                  <button type="button" class="button secondary" id="mock-finish">Get feedback now</button>
+                </div>
+              </form>
+              <div class="posting-actions" id="mock-controls" hidden>
+                <button type="button" class="button secondary" id="mock-cancel">Cancel request</button>
+                <button type="button" class="button secondary" id="mock-reset">Restart interview</button>
+              </div>
+              <p class="form-message" id="mock-message" role="status" hidden></p>
+            </section>
             <section class="ai-result" id="ai-result" aria-labelledby="ai-result-heading" hidden>
               <div class="dialog-heading"><h4 id="ai-result-heading">AI result</h4><button type="button" class="button secondary" id="ai-copy"><svg class="icon"><use href="#copy"/></svg>Copy</button></div>
               <p class="ai-privacy">Check the result against the original posting before using it.</p>
@@ -227,9 +246,9 @@
       <label for="ai-base-url">API base URL</label><input id="ai-base-url" type="url" inputmode="url" maxlength="2048" class="text-input" placeholder="https://your-provider.example/v1" spellcheck="false" autofocus>
       <label for="ai-model">Model ID</label><input id="ai-model" maxlength="200" class="text-input" placeholder="Model ID from your provider" spellcheck="false">
       <label for="ai-key">API key</label><input id="ai-key" type="password" maxlength="4096" autocomplete="off" class="text-input" aria-describedby="ai-key-help">
-      <p class="ai-privacy" id="ai-key-help">Use a key intended for browser use. Jobdesk keeps it in this tab’s memory until reload or disconnect. Only enter a key for a provider and deployment you trust. A key is optional if the endpoint requires no authentication.</p>
+      <p class="ai-privacy" id="ai-key-help">The API key is stored in this browser. Use it on a trusted device. Leave it blank if your provider requires no key.</p>
       <label for="reader-key">Jina Reader key (optional)</label><input id="reader-key" type="password" maxlength="4096" autocomplete="off" class="text-input" aria-describedby="reader-key-help">
-      <p class="ai-privacy" id="reader-key-help">Used only for r.jina.ai when anonymous extraction is unavailable. Kept in this tab until reload or disconnect. Leave blank to keep the current Reader key.</p>
+      <p class="ai-privacy" id="reader-key-help">Stored in this browser and sent only to r.jina.ai. Leave blank to keep the current Reader key.</p>
       <p class="form-message" id="ai-settings-message" role="status" hidden></p>
       <div class="posting-actions"><button type="button" class="button secondary" id="ai-test">Test connection</button></div>
       <p class="ai-privacy">The test sends a short prompt to the selected model and may use API credits.</p>
