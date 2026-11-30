@@ -8,6 +8,7 @@
   <title>Jobdesk — Job link workspace</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./ai.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -26,13 +27,18 @@
     <symbol id="edit" viewBox="0 0 24 24"><path d="m14 6 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4 15.2Z"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.05"/></symbol>
+    <symbol id="sparkles" viewBox="0 0 24 24"><path d="M9.9 2.5 12 9l6.5 2.1L12 13.2l-2.1 6.5-2.2-6.5-6.4-2.1L7.7 9ZM19 14v6m-3-3h6M19 2v4m-2-2h4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></symbol>
   </svg>
 
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand"><span class="brand-mark"><svg class="icon"><use href="#case"/></svg></span>Jobdesk<span class="brand-period">.</span></div>
-      <span class="local-badge" id="local-badge"><svg class="icon"><use href="#monitor"/></svg><span id="local-label">Saved on this device</span></span>
+      <div class="topbar-actions">
+        <span class="local-badge" id="local-badge"><svg class="icon"><use href="#monitor"/></svg><span id="local-label">Saved on this device</span></span>
+        <button type="button" class="button secondary" id="ai-settings"><svg class="icon"><use href="#sparkles"/></svg>AI settings</button>
+      </div>
     </div>
   </header>
 
@@ -117,14 +123,55 @@
             <button type="button" class="button secondary edit-button" id="edit-job"><svg class="icon"><use href="#edit"/></svg>Edit job</button>
           </div>
           <div class="view-controls" role="group" aria-label="Preview view">
-            <button type="button" class="view-tab" id="show-website" aria-controls="website-view" aria-pressed="false"><svg class="icon"><use href="#globe"/></svg>Website</button>
             <button type="button" class="view-tab" id="show-details" aria-controls="details-view" aria-pressed="false"><svg class="icon"><use href="#detail"/></svg>Details &amp; notes</button>
+            <button type="button" class="view-tab" id="show-website" aria-controls="website-view" aria-pressed="false"><svg class="icon"><use href="#globe"/></svg>Website</button>
+            <button type="button" class="view-tab" id="show-ai" aria-controls="ai-view" aria-pressed="false"><svg class="icon"><use href="#sparkles"/></svg>AI tools</button>
           </div>
           <div class="website-view" id="website-view" hidden>
-            <div class="frame-note"><svg class="icon"><use href="#info"/></svg><p>Some sites don’t allow embedding. If the preview is blank or blocked, use <strong>Open original</strong>.</p></div>
+            <div class="frame-note" id="frame-note" hidden><svg class="icon"><use href="#info"/></svg><p>If the preview is blank or blocked, use <strong>Open original</strong> or <strong>Hide preview</strong>.</p></div>
+            <div class="posting-fallback" id="posting-fallback" hidden>
+              <span class="small-tile"><svg class="icon"><use href="#globe"/></svg></span>
+              <div><h4>External posting</h4><p id="posting-fallback-copy"></p></div>
+            </div>
+            <div class="posting-actions" id="posting-actions" hidden>
+              <button type="button" class="button secondary" id="toggle-frame" aria-controls="frame-host" aria-expanded="false">Try embedded preview</button>
+              <button type="button" class="button secondary" id="website-description"><svg class="icon"><use href="#edit"/></svg>Add job description</button>
+            </div>
             <div class="frame-host" id="frame-host"></div>
           </div>
           <div class="details-view" id="details-view" hidden></div>
+          <div class="ai-view" id="ai-view" hidden>
+            <form id="ai-form">
+              <div class="ai-connection" id="ai-connection">
+                <p id="ai-connection-copy"></p>
+                <button type="button" class="button secondary" id="ai-configure">AI settings</button>
+              </div>
+              <div class="ai-fields">
+                <label for="ai-task">Task</label>
+                <select class="text-input" id="ai-task">
+                  <option value="summary">Summarize the posting</option>
+                  <option value="fit">Compare my experience</option>
+                  <option value="interview">Prepare for an interview</option>
+                  <option value="cover">Draft a cover letter</option>
+                </select>
+                <label for="ai-background">Your relevant experience <span id="ai-background-hint">(optional)</span></label>
+                <textarea class="text-input" id="ai-background" rows="4" maxlength="12000" placeholder="Paste relevant skills, achievements, or resume excerpts. Leave out contact details."></textarea>
+                <p class="form-message" id="ai-description-message"></p>
+                <button type="button" class="button secondary" id="ai-description" hidden><svg class="icon"><use href="#edit"/></svg>Add job description</button>
+              </div>
+              <p class="ai-privacy" id="ai-privacy">Generating sends the job description, saved title, company, location, and the experience entered above to your provider. Personal notes are not sent.</p>
+              <div class="posting-actions">
+                <button type="submit" class="button primary" id="ai-generate" aria-describedby="ai-privacy"><svg class="icon"><use href="#sparkles"/></svg>Generate</button>
+                <button type="button" class="button secondary" id="ai-cancel" hidden>Cancel request</button>
+              </div>
+              <p class="form-message" id="ai-message" role="status" hidden></p>
+            </form>
+            <section class="ai-result" id="ai-result" aria-labelledby="ai-result-heading" hidden>
+              <div class="dialog-heading"><h4 id="ai-result-heading">AI result</h4><button type="button" class="button secondary" id="ai-copy"><svg class="icon"><use href="#copy"/></svg>Copy</button></div>
+              <p class="ai-privacy">Check the result against the original posting before using it.</p>
+              <pre id="ai-output" tabindex="0"></pre>
+            </section>
+          </div>
         </div>
       </section>
     </div>
@@ -141,7 +188,8 @@
         <div><label for="edit-company">Company</label><input id="edit-company" maxlength="120" class="text-input"></div>
         <div><label for="edit-location">Location</label><input id="edit-location" maxlength="120" class="text-input"></div>
       </div>
-      <label for="edit-notes">Details or personal notes</label><textarea id="edit-notes" rows="5" maxlength="30000" class="text-input" placeholder="Paste the job description or add notes for later…"></textarea>
+      <label for="edit-description">Job description</label><textarea id="edit-description" rows="6" maxlength="30000" class="text-input" placeholder="Paste the posting text from the original site…"></textarea>
+      <label for="edit-notes">Personal notes</label><textarea id="edit-notes" rows="3" maxlength="30000" class="text-input" placeholder="Keep private notes for later…"></textarea>
       <div class="dialog-actions">
         <button type="button" class="button remove-button" id="remove-job"><svg class="icon"><use href="#trash"/></svg>Remove job</button>
         <button type="button" class="button secondary" id="cancel-editor">Cancel</button>
@@ -151,6 +199,23 @@
         <p>Remove this saved link and its notes?</p>
         <button type="button" class="button secondary" id="keep-job">Keep job</button>
         <button type="button" class="button danger" id="confirm-remove">Remove</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="ai-dialog" aria-labelledby="ai-settings-heading">
+    <form id="ai-settings-form" autocomplete="off">
+      <div class="dialog-heading"><h2 id="ai-settings-heading">AI settings</h2><button type="button" id="close-ai-settings" class="icon-button" aria-label="Close AI settings"><svg class="icon"><use href="#close"/></svg></button></div>
+      <p class="dialog-intro">Use an OpenAI-compatible Chat Completions API that allows requests from this site in a browser.</p>
+      <label for="ai-base-url">API base URL</label><input id="ai-base-url" type="url" inputmode="url" maxlength="2048" class="text-input" placeholder="https://your-provider.example/v1" spellcheck="false" required autofocus>
+      <label for="ai-model">Model ID</label><input id="ai-model" maxlength="200" class="text-input" placeholder="Model ID from your provider" spellcheck="false" required>
+      <label for="ai-key">API key</label><input id="ai-key" type="password" maxlength="4096" autocomplete="off" class="text-input" aria-describedby="ai-key-help">
+      <p class="ai-privacy" id="ai-key-help">Use a key intended for browser use. Jobdesk keeps it in this tab’s memory until reload or disconnect. Only enter a key for a provider and deployment you trust. A key is optional if the endpoint requires no authentication.</p>
+      <p class="form-message" id="ai-settings-message" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button remove-button" id="ai-disconnect" hidden>Disconnect</button>
+        <button type="button" class="button secondary" id="cancel-ai-settings">Cancel</button>
+        <button type="submit" class="button primary">Save settings</button>
       </div>
     </form>
   </dialog>

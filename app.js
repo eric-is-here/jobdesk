@@ -8,7 +8,8 @@ const sampleJob = {
   title: "Product Designer",
   company: "Studio North",
   location: "Remote · Full-time",
-  notes: "Sample posting for exploring Jobdesk.\n\nWork with a small product team to make everyday tools easier to use. Partner with research and engineering to prototype, test, and ship thoughtful web experiences."
+  description: "Work with a small product team to make everyday tools easier to use. Partner with research and engineering to prototype, test, and ship thoughtful web experiences.",
+  notes: ""
 };
 
 const element = (id) => document.getElementById(id);
@@ -24,7 +25,10 @@ const websiteView = element("website-view");
 const detailsView = element("details-view");
 const websiteTab = element("show-website");
 const detailsTab = element("show-details");
+const aiTab = element("show-ai");
+const aiView = element("ai-view");
 const frameHost = element("frame-host");
+const frameToggle = element("toggle-frame");
 const dialog = element("edit-dialog");
 const editForm = element("edit-form");
 const removeConfirm = element("remove-confirm");
@@ -33,14 +37,16 @@ const editFields = {
   title: element("edit-title"),
   company: element("edit-company"),
   location: element("edit-location"),
+  description: element("edit-description"),
   notes: element("edit-notes")
 };
 
 let jobs = loadJobs();
 let selected = null;
 let editing = null;
-let view = "website";
+let view = "details";
 let framedJob = null;
+let embedRequested = false;
 
 function parseJobUrl(value) {
   const text = value.trim();
@@ -82,6 +88,7 @@ function loadJobs() {
         title: typeof job.title === "string" ? job.title : "",
         company: typeof job.company === "string" ? job.company : "",
         location: typeof job.location === "string" ? job.location : "",
+        description: typeof job.description === "string" ? job.description : kind === "sample" ? sampleJob.description : "",
         notes: typeof job.notes === "string" ? job.notes : "",
         addedAt: typeof job.addedAt === "number" ? job.addedAt : null
       }];
@@ -205,12 +212,26 @@ function renderDetails(job) {
   linkGroup.append(node("dt", "", "Job link"), linkValue);
   details.append(linkGroup);
 
+  const description = node("section", "notes-block description-block");
+  description.append(node("h4", "", "Job description"));
+  if (job.description) {
+    description.append(node("p", "", job.description));
+  } else {
+    const fromSource = source.cloneNode();
+    fromSource.className = "button secondary";
+    fromSource.append("Open original", icon("arrow-up"));
+    const addDescription = node("button", "button primary");
+    addDescription.type = "button";
+    addDescription.append(icon("edit"), "Add job description");
+    addDescription.addEventListener("click", () => openEditor("description", addDescription));
+    const actions = node("div", "posting-actions");
+    actions.append(fromSource, addDescription);
+    description.append(node("p", "notes-placeholder", "No description saved. Open the original posting and paste its text here, even if the site blocks previews."), actions);
+  }
+
   const notes = node("section", "notes-block");
-  notes.append(
-    node("h4", "", "Job description & notes"),
-    node("p", job.notes ? "" : "notes-placeholder", job.notes || "Use Edit job to paste the job description or keep personal notes here.")
-  );
-  detailsView.replaceChildren(details, notes);
+  notes.append(node("h4", "", "Personal notes"), node("p", job.notes ? "" : "notes-placeholder", job.notes || "No notes yet."));
+  detailsView.replaceChildren(details, description, notes);
 }
 
 function renderFrame(job) {
@@ -219,17 +240,30 @@ function renderFrame(job) {
   frameHost.replaceChildren();
   if (!job) return;
 
-  if (location.protocol === "https:" && job.url.startsWith("http:")) {
-    frameHost.append(node("p", "frame-unavailable", "This posting uses HTTP, so it cannot load inside this secure page. Use Open original to view it in a new tab."));
-    return;
-  }
-
   const frame = node("iframe");
   frame.title = `Website preview: ${displayTitle(job)}`;
   frame.referrerPolicy = "no-referrer";
   frame.setAttribute("sandbox", job.kind === "sample" ? "" : "allow-scripts");
   frame.src = job.url;
   frameHost.append(frame);
+}
+
+function renderWebsite(job, visible) {
+  const isExternal = job.kind !== "sample";
+  const mixedContent = location.protocol === "https:" && job.url.startsWith("http:");
+  const showFrame = visible && !mixedContent && (!isExternal || embedRequested);
+  const showFallback = visible && isExternal && !showFrame;
+  element("posting-fallback").hidden = !showFallback;
+  element("posting-actions").hidden = !visible || !isExternal;
+  element("posting-fallback-copy").textContent = mixedContent
+    ? "This link uses HTTP and can’t be embedded on this secure page. Open the original to view it."
+    : "Some job sites block embedded previews. Open the original for the full posting, or try a preview here.";
+  frameToggle.hidden = mixedContent;
+  frameToggle.textContent = showFrame ? "Hide preview" : "Try embedded preview";
+  frameToggle.setAttribute("aria-expanded", String(showFrame));
+  element("frame-note").hidden = !showFrame || !isExternal;
+  frameHost.hidden = !showFrame;
+  renderFrame(showFrame ? job : null);
 }
 
 function renderPreview() {
@@ -241,6 +275,7 @@ function renderPreview() {
     original.removeAttribute("href");
     renderFrame(null);
     detailsView.replaceChildren();
+    jobAi.refresh();
     return;
   }
 
@@ -249,21 +284,26 @@ function renderPreview() {
   element("preview-subtitle").textContent = [selected.company, selected.location, domain(selected)].filter(Boolean).join(" · ");
   original.href = selected.url;
   const showWebsite = view === "website";
+  const showDetails = view === "details";
+  const showAi = view === "ai";
   websiteTab.setAttribute("aria-pressed", String(showWebsite));
-  detailsTab.setAttribute("aria-pressed", String(!showWebsite));
+  detailsTab.setAttribute("aria-pressed", String(showDetails));
+  aiTab.setAttribute("aria-pressed", String(showAi));
   websiteView.hidden = !showWebsite;
-  detailsView.hidden = showWebsite;
-  renderDetails(selected);
+  detailsView.hidden = !showDetails;
+  aiView.hidden = !showAi;
+  if (showDetails) renderDetails(selected);
 
-  if (showWebsite) renderFrame(selected);
+  renderWebsite(selected, showWebsite);
   const frame = frameHost.querySelector("iframe");
   if (frame) frame.title = `Website preview: ${title}`;
+  jobAi.refresh();
 }
 
 function selectJob(job, revealPreview = false) {
   if (selected !== job) {
-    renderFrame(null);
-    view = "website";
+    embedRequested = false;
+    view = job?.kind === "sample" ? "website" : "details";
   }
   selected = job;
   renderList();
@@ -310,7 +350,7 @@ addForm.addEventListener("submit", (event) => {
     return;
   }
 
-  addJob({ kind: "link", url: url.href, title: "", company: "", location: "", notes: "", addedAt: Date.now() });
+  addJob({ kind: "link", url: url.href, title: "", company: "", location: "", description: "", notes: "", addedAt: Date.now() });
 });
 
 urlInput.addEventListener("input", () => setMessage(""));
@@ -340,19 +380,38 @@ detailsTab.addEventListener("click", () => {
   view = "details";
   renderPreview();
 });
+aiTab.addEventListener("click", () => {
+  view = "ai";
+  renderPreview();
+});
+frameToggle.addEventListener("click", () => {
+  embedRequested = !embedRequested;
+  renderPreview();
+});
+element("website-description").addEventListener("click", () => openEditor("description"));
 
-editButton.addEventListener("click", () => {
+function openEditor(field = "title", trigger = document.activeElement) {
   if (!selected) return;
   editing = selected;
+  editorTrigger = trigger;
   removeConfirm.hidden = true;
   for (const [key, field] of Object.entries(editFields)) field.value = editing[key];
   dialog.showModal();
-});
+  editFields[field].focus();
+}
+
+let editorTrigger = null;
+editButton.addEventListener("click", () => openEditor());
+const jobAi = createJobAi({ getJob: () => selected, editDescription: () => openEditor("description") });
 
 for (const id of ["close-editor", "cancel-editor"]) {
   element(id).addEventListener("click", () => dialog.close());
 }
-dialog.addEventListener("close", () => { editing = null; });
+dialog.addEventListener("close", () => {
+  editing = null;
+  editorTrigger?.focus();
+  editorTrigger = null;
+});
 
 editForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -361,7 +420,8 @@ editForm.addEventListener("submit", (event) => {
   if (!saveJobs()) setMessage("Changes apply for this session only.");
   else setMessage("");
   dialog.close();
-  view = "details";
+  editorTrigger = view === "ai" ? aiTab : detailsTab;
+  if (view !== "ai") view = "details";
   renderList();
   renderPreview();
 });
@@ -379,6 +439,7 @@ element("confirm-remove").addEventListener("click", () => {
   jobs = jobs.filter((job) => job !== editing);
   const saved = saveJobs();
   dialog.close();
+  editorTrigger = null;
   selectJob(null);
   setMessage(saved ? "Job removed." : "Job removed for this session only.");
   urlInput.focus();
