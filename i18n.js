@@ -2,6 +2,10 @@
 
 const languageNames = { "zh-Hant": "繁體中文", en: "English", "zh-Hans": "简体中文" };
 const translations = {
+  "Repairing the AI response format…": ["正在重新整理 AI 回應格式…", "正在重新整理 AI 响应格式…"],
+  "The AI response could not be matched to the source text. Your job description was kept.": ["AI 回應無法對應原文，已保留工作內容。請再次按「整理並翻譯」。", "AI 响应无法对应原文，已保留工作内容。请再次点击“整理并翻译”。"],
+  "The AI did not return readable JSON after retrying. Your job description was kept.": ["自動重試後仍未收到可解析的 JSON，已保留工作內容。請確認模型支援 JSON 輸出。", "自动重试后仍未收到可解析的 JSON，已保留工作内容。请确认模型支持 JSON 输出。"],
+  "Bilingual details saved. Some rows could not be verified and were skipped. Review the original description for missing details.": ["已儲存雙語詳情，部分無法核對原文的列已略過，請查閱原始工作內容確認遺漏資料。", "已保存双语详情，部分无法核对原文的行已跳过，请查阅原始工作内容确认遗漏资料。"],
   "Test connection": ["測試連線", "测试连接"],
   "Testing connection…": ["正在測試連線…", "正在测试连接…"],
   "Connection successful. The selected model returned text.": ["連線成功，所選模型已回傳文字。", "连接成功，所选模型已返回文字。"],

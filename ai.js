@@ -287,7 +287,10 @@ function createJobAi({ getJob, editDescription }) {
     }
     if (!response.ok) throw new Error(aiRequestError(response.status));
     const data = await response.json().catch(() => null);
-    const content = data?.choices?.[0]?.message?.content;
+    const returnedContent = data?.choices?.[0]?.message?.content;
+    const content = Array.isArray(returnedContent)
+      ? returnedContent.filter((part) => part?.type === "text" && typeof part.text === "string").map((part) => part.text).join("\n")
+      : returnedContent;
     if (typeof content !== "string" || !content.trim()) {
       throw new Error(t("No text was returned. Check that the endpoint supports OpenAI-compatible Chat Completions and that the model returns text."));
     }
