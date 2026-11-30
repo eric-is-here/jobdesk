@@ -1,0 +1,388 @@
+"use strict";
+
+const storageKey = "jobdesk.jobs.v1";
+const sampleUrl = new URL("./sample-job.html", location.href).href;
+const sampleJob = {
+  kind: "sample",
+  url: sampleUrl,
+  title: "Product Designer",
+  company: "Studio North",
+  location: "Remote · Full-time",
+  notes: "Sample posting for exploring Jobdesk.\n\nWork with a small product team to make everyday tools easier to use. Partner with research and engineering to prototype, test, and ship thoughtful web experiences."
+};
+
+const element = (id) => document.getElementById(id);
+const addForm = element("add-form");
+const urlInput = element("job-url");
+const addMessage = element("add-message");
+const searchInput = element("job-search");
+const list = element("job-list");
+const count = element("job-count");
+const previewHeading = element("preview-heading");
+const original = element("original-link");
+const websiteView = element("website-view");
+const detailsView = element("details-view");
+const websiteTab = element("show-website");
+const detailsTab = element("show-details");
+const frameHost = element("frame-host");
+const dialog = element("edit-dialog");
+const editForm = element("edit-form");
+const removeConfirm = element("remove-confirm");
+const editButton = element("edit-job");
+const editFields = {
+  title: element("edit-title"),
+  company: element("edit-company"),
+  location: element("edit-location"),
+  notes: element("edit-notes")
+};
+
+let jobs = loadJobs();
+let selected = null;
+let editing = null;
+let view = "website";
+let framedJob = null;
+
+function parseJobUrl(value) {
+  const text = value.trim();
+  if (!text || /\s/.test(text) || text.includes("\\")) return null;
+  const withProtocol = /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`;
+  if (!/^https?:\/\/[^/]/i.test(withProtocol)) return null;
+
+  try {
+    const url = new URL(withProtocol);
+    if (!url.hostname.includes(".") || url.username || url.password) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function warnStorage() {
+  element("local-badge").classList.add("temporary");
+  element("local-label").textContent = "Changes may not persist";
+  element("storage-note").textContent = "Browser storage is unavailable or full. Changes may not survive a reload.";
+}
+
+function loadJobs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    const seen = new Set();
+
+    return saved.flatMap((job) => {
+      if (!job || typeof job.url !== "string") return [];
+      const kind = job.kind === "sample" ? "sample" : "link";
+      const url = kind === "sample" ? sampleUrl : parseJobUrl(job.url)?.href;
+      if (!url || seen.has(url)) return [];
+      seen.add(url);
+
+      return [{
+        kind,
+        url,
+        title: typeof job.title === "string" ? job.title : "",
+        company: typeof job.company === "string" ? job.company : "",
+        location: typeof job.location === "string" ? job.location : "",
+        notes: typeof job.notes === "string" ? job.notes : "",
+        addedAt: typeof job.addedAt === "number" ? job.addedAt : null
+      }];
+    });
+  } catch {
+    warnStorage();
+    return [];
+  }
+}
+
+function saveJobs() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(jobs));
+    element("local-badge").classList.remove("temporary");
+    element("local-label").textContent = "Saved on this device";
+    element("storage-note").textContent = "Links and notes stay in this browser.";
+    return true;
+  } catch {
+    warnStorage();
+    return false;
+  }
+}
+
+function domain(job) {
+  return job.kind === "sample" ? "Sample posting" : new URL(job.url).hostname.replace(/^www\./i, "");
+}
+
+function displayTitle(job) {
+  if (job.title) return job.title;
+  const slug = new URL(job.url).pathname.split("/").filter(Boolean).at(-1) ?? "";
+  try {
+    const words = decodeURIComponent(slug)
+      .replace(/\.(html?|aspx?)$/i, "")
+      .replace(/^(?:\d{4,}[-_])+|(?:[-_]\d{4,})+$/g, "")
+      .split(/[-_ ]+/);
+    if (words.length > 1 && words.length <= 12 && words.every((word) => /^\p{L}[\p{L}\p{N}+.&]*$/u.test(word))) {
+      return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+    }
+  } catch {
+    return `Job on ${domain(job)}`;
+  }
+  return `Job on ${domain(job)}`;
+}
+
+function node(tag, className, text) {
+  const part = document.createElement(tag);
+  if (className) part.className = className;
+  if (text !== undefined) part.textContent = text;
+  return part;
+}
+
+function icon(name) {
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const graphic = document.createElementNS(svgNamespace, "svg");
+  const use = document.createElementNS(svgNamespace, "use");
+  graphic.setAttribute("class", "icon");
+  graphic.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `#${name}`);
+  graphic.append(use);
+  return graphic;
+}
+
+function renderList() {
+  const query = searchInput.value.trim().toLowerCase();
+  const matches = jobs.filter((job) =>
+    [displayTitle(job), job.company, job.location, domain(job), job.url].some((value) => value.toLowerCase().includes(query))
+  );
+  const currentFocus = document.activeElement?.closest(".job-item")?.dataset.url;
+  const entries = document.createDocumentFragment();
+  let focusTarget;
+
+  for (const job of matches) {
+    const item = node("li");
+    const button = node("button", "job-item");
+    const tile = node("span", "small-tile");
+    const text = node("span", "item-text");
+    button.type = "button";
+    button.dataset.url = job.url;
+    button.title = job.url;
+    if (job === selected) button.setAttribute("aria-current", "true");
+    tile.append(icon(job.kind === "sample" ? "case" : "globe"));
+    text.append(node("strong", "", displayTitle(job)), node("small", "", [job.company, domain(job)].filter(Boolean).join(" · ")));
+    button.append(tile, text, icon("chevron"));
+    item.append(button);
+    entries.append(item);
+    if (currentFocus === job.url) focusTarget = button;
+  }
+
+  list.replaceChildren(entries);
+  focusTarget?.focus({ preventScroll: true });
+  count.textContent = jobs.length;
+  count.setAttribute("aria-label", `${jobs.length} saved ${jobs.length === 1 ? "job" : "jobs"}`);
+  element("list-empty").hidden = matches.length > 0;
+  element("list-title").textContent = jobs.length ? "No matches" : "No saved jobs yet";
+  element("list-copy").textContent = jobs.length ? "Try a different title, company, or link." : "Your saved links will appear here.";
+}
+
+function renderDetails(job) {
+  const details = node("dl", "detail-grid");
+  const date = new Date(job.addedAt);
+  const values = [
+    ["Company", job.company || "Not added"],
+    ["Location", job.location || "Not added"],
+    ["Saved", job.addedAt && !Number.isNaN(date.valueOf()) ? date.toLocaleDateString(undefined, { dateStyle: "medium" }) : "Unknown"],
+    ["Source", domain(job)]
+  ];
+
+  for (const [label, value] of values) {
+    const group = node("div");
+    group.append(node("dt", "", label), node("dd", "", value));
+    details.append(group);
+  }
+
+  const linkGroup = node("div", "detail-wide");
+  const linkValue = node("dd");
+  const source = node("a", "", job.kind === "sample" ? "Open sample posting" : job.url);
+  source.href = job.url;
+  source.target = "_blank";
+  source.rel = "noopener noreferrer";
+  linkValue.append(source);
+  linkGroup.append(node("dt", "", "Job link"), linkValue);
+  details.append(linkGroup);
+
+  const notes = node("section", "notes-block");
+  notes.append(
+    node("h4", "", "Job description & notes"),
+    node("p", job.notes ? "" : "notes-placeholder", job.notes || "Use Edit job to paste the job description or keep personal notes here.")
+  );
+  detailsView.replaceChildren(details, notes);
+}
+
+function renderFrame(job) {
+  if (framedJob === job) return;
+  framedJob = job;
+  frameHost.replaceChildren();
+  if (!job) return;
+
+  if (location.protocol === "https:" && job.url.startsWith("http:")) {
+    frameHost.append(node("p", "frame-unavailable", "This posting uses HTTP, so it cannot load inside this secure page. Use Open original to view it in a new tab."));
+    return;
+  }
+
+  const frame = node("iframe");
+  frame.title = `Website preview: ${displayTitle(job)}`;
+  frame.referrerPolicy = "no-referrer";
+  frame.setAttribute("sandbox", job.kind === "sample" ? "" : "allow-scripts");
+  frame.src = job.url;
+  frameHost.append(frame);
+}
+
+function renderPreview() {
+  element("preview-empty").hidden = !!selected;
+  element("selected-job").hidden = !selected;
+  original.hidden = !selected;
+
+  if (!selected) {
+    original.removeAttribute("href");
+    renderFrame(null);
+    detailsView.replaceChildren();
+    return;
+  }
+
+  const title = displayTitle(selected);
+  element("preview-title").textContent = title;
+  element("preview-subtitle").textContent = [selected.company, selected.location, domain(selected)].filter(Boolean).join(" · ");
+  original.href = selected.url;
+  const showWebsite = view === "website";
+  websiteTab.setAttribute("aria-pressed", String(showWebsite));
+  detailsTab.setAttribute("aria-pressed", String(!showWebsite));
+  websiteView.hidden = !showWebsite;
+  detailsView.hidden = showWebsite;
+  renderDetails(selected);
+
+  if (showWebsite) renderFrame(selected);
+  const frame = frameHost.querySelector("iframe");
+  if (frame) frame.title = `Website preview: ${title}`;
+}
+
+function selectJob(job, revealPreview = false) {
+  if (selected !== job) {
+    renderFrame(null);
+    view = "website";
+  }
+  selected = job;
+  renderList();
+  renderPreview();
+
+  if (revealPreview && matchMedia("(max-width: 680px)").matches) {
+    previewHeading.focus({ preventScroll: true });
+    element("preview").scrollIntoView({ block: "start" });
+  }
+}
+
+function setMessage(text, error = false) {
+  addMessage.textContent = text;
+  addMessage.hidden = !text;
+  addMessage.classList.toggle("error", error);
+  if (error) urlInput.setAttribute("aria-invalid", "true");
+  else urlInput.removeAttribute("aria-invalid");
+}
+
+function addJob(job) {
+  jobs.unshift(job);
+  const saved = saveJobs();
+  addForm.reset();
+  searchInput.value = "";
+  setMessage(saved ? "Link saved." : "Link added for this session only.");
+  selectJob(job, true);
+}
+
+addForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const url = parseJobUrl(urlInput.value);
+  if (!url) {
+    setMessage("Enter a valid job link, such as https://company.com/careers/designer.", true);
+    urlInput.focus();
+    return;
+  }
+
+  const existing = jobs.find((job) => job.url === url.href);
+  if (existing) {
+    addForm.reset();
+    searchInput.value = "";
+    setMessage("This link is already in your list.");
+    selectJob(existing, true);
+    return;
+  }
+
+  addJob({ kind: "link", url: url.href, title: "", company: "", location: "", notes: "", addedAt: Date.now() });
+});
+
+urlInput.addEventListener("input", () => setMessage(""));
+searchInput.addEventListener("input", renderList);
+list.addEventListener("click", (event) => {
+  const button = event.target.closest(".job-item");
+  const job = button && jobs.find((entry) => entry.url === button.dataset.url);
+  if (job) selectJob(job, true);
+});
+
+element("add-sample").addEventListener("click", () => {
+  const existing = jobs.find((job) => job.url === sampleUrl);
+  if (existing) {
+    searchInput.value = "";
+    selectJob(existing, true);
+  } else {
+    addJob({ ...sampleJob, addedAt: Date.now() });
+  }
+  if (!matchMedia("(max-width: 680px)").matches) previewHeading.focus();
+});
+
+websiteTab.addEventListener("click", () => {
+  view = "website";
+  renderPreview();
+});
+detailsTab.addEventListener("click", () => {
+  view = "details";
+  renderPreview();
+});
+
+editButton.addEventListener("click", () => {
+  if (!selected) return;
+  editing = selected;
+  removeConfirm.hidden = true;
+  for (const [key, field] of Object.entries(editFields)) field.value = editing[key];
+  dialog.showModal();
+});
+
+for (const id of ["close-editor", "cancel-editor"]) {
+  element(id).addEventListener("click", () => dialog.close());
+}
+dialog.addEventListener("close", () => { editing = null; });
+
+editForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!editing) return;
+  for (const [key, field] of Object.entries(editFields)) editing[key] = field.value.trim();
+  if (!saveJobs()) setMessage("Changes apply for this session only.");
+  else setMessage("");
+  dialog.close();
+  view = "details";
+  renderList();
+  renderPreview();
+});
+
+element("remove-job").addEventListener("click", () => {
+  removeConfirm.hidden = false;
+  element("keep-job").focus();
+});
+element("keep-job").addEventListener("click", () => {
+  removeConfirm.hidden = true;
+  element("remove-job").focus();
+});
+element("confirm-remove").addEventListener("click", () => {
+  if (!editing) return;
+  jobs = jobs.filter((job) => job !== editing);
+  const saved = saveJobs();
+  dialog.close();
+  selectJob(null);
+  setMessage(saved ? "Job removed." : "Job removed for this session only.");
+  urlInput.focus();
+});
+
+renderList();
+renderPreview();
