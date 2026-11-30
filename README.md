@@ -8,6 +8,8 @@ Jobdesk is a personal workspace for saving and reviewing job postings. It runs o
 2. Select a saved job to see **Details & notes**. Use **Open original** for the full posting, or **Website → Try embedded preview** for sites that permit it. Some sites prohibit framing, so Jobdesk does not attempt an external preview by default.
 3. New links are extracted automatically when **Auto-extract new links** is enabled. Extraction first tries the source website, including structured `JobPosting` data, then uses Jina Reader if direct browser access fails. **Extract from website** retries an existing link. Login requirements, bot protection, and Reader service limits can prevent extraction. You can paste the description through **Edit job** when needed.
 
+Extraction preserves job text inside application forms, filters privacy notices and checks for job-related content before replacing saved details. When a page contains several structured vacancies, it uses the entry matching the saved URL. If no reliable details are found, saved content is preserved and the app asks you to paste the posting text. For previously mis-extracted content, select **Extract from website** again.
+
 ## Languages and bilingual details
 
 Traditional Chinese is the default interface language. The language selector also offers English and Simplified Chinese and remembers your choice. AI tools respond in the selected language.
@@ -21,6 +23,7 @@ Links and notes are saved in this browser’s local storage. They aren’t uploa
 ## Optional AI tools
 
 1. In **AI settings**, enter the base URL and model ID for an OpenAI-compatible **Chat Completions** endpoint. Use the API prefix from your provider (for example, `https://your-provider.example/v1`); Jobdesk adds `/chat/completions` if it is not already present. Enter an API key only if required.
+   **Test connection** uses the current form values to send a short prompt to that model before saving. It reports authentication, endpoint, quota, timeout and browser connection errors. The test may use provider credits.
 2. Save a job description, then select **AI tools**. Summarize the posting, compare it with your experience, prepare for an interview, or draft a cover letter. The experience comparison and cover letter require relevant experience. Verify results before using them.
 
 Requests go directly from your browser to the configured API. The provider must accept cross-origin requests (CORS) from the Jobdesk origin, including the `Content-Type` and, when used, `Authorization` headers. Browsers may also restrict access to local endpoints. If your provider requires server-side credentials or does not allow browser requests, use a trusted, authenticated gateway that supports browser access; GitHub Pages cannot proxy requests for you. Use a restricted, revocable key intended for browser use, not a shared or production secret.

@@ -40,11 +40,29 @@ function createJobAi({ getJob, editDescription }) {
   const cancel = get("ai-cancel");
   const result = get("ai-result");
   const output = get("ai-output");
+  const testButton = get("ai-test");
   let settings = null;
   let readerKey = "";
   let activeJob = null;
   let jobContext = "";
   let request = null;
+  let testRequest = null;
+
+  function cancelTest() {
+    testRequest?.abort();
+    testRequest = null;
+    testButton.disabled = false;
+    message("ai-test-message", "");
+  }
+
+  function draftSettings() {
+    const endpoint = parseAiEndpoint(baseInput.value);
+    const model = modelInput.value.trim();
+    if (!endpoint || !model) throw new Error(t("Enter an HTTPS base URL (or local HTTP URL) and a model ID. Remove any query string or fragment."));
+    const key = keyInput.value.trim() || (settings?.endpoint.href === endpoint.href ? settings.key : "");
+    if (key && !window.isSecureContext) throw new Error(t("Open Jobdesk over HTTPS before entering an API key."));
+    return { endpoint, model, key };
+  }
 
   function message(id, text, error = false) {
     const status = get(id);
@@ -93,6 +111,7 @@ function createJobAi({ getJob, editDescription }) {
   }
 
   function openSettings() {
+    cancelTest();
     baseInput.value = settings?.base ?? "";
     modelInput.value = settings?.model ?? "";
     keyInput.value = "";
@@ -106,10 +125,37 @@ function createJobAi({ getJob, editDescription }) {
   for (const id of ["ai-settings", "ai-configure"]) get(id).addEventListener("click", openSettings);
   for (const id of ["close-ai-settings", "cancel-ai-settings"]) get(id).addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    cancelTest();
     keyInput.value = "";
     readerKeyInput.value = "";
   });
   baseInput.addEventListener("input", updateKeyHelp);
+  for (const field of [baseInput, modelInput, keyInput]) field.addEventListener("input", cancelTest);
+  testButton.addEventListener("click", async () => {
+    cancelTest();
+    let connection;
+    try { connection = draftSettings(); } catch (error) {
+      message("ai-test-message", error.message, true);
+      return;
+    }
+    const controller = new AbortController();
+    testRequest = controller;
+    testButton.disabled = true;
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    message("ai-test-message", "Testing connection…");
+    try {
+      await complete([{ role: "user", content: "Reply with OK." }], controller.signal, connection);
+      if (testRequest === controller) message("ai-test-message", "Connection successful. The selected model returned text.");
+    } catch (error) {
+      if (testRequest === controller) message("ai-test-message", controller.signal.aborted ? "The provider took too long to respond. Try again." : error.message, true);
+    } finally {
+      clearTimeout(timeout);
+      if (testRequest === controller) {
+        testRequest = null;
+        testButton.disabled = false;
+      }
+    }
+  });
   get("ai-disconnect").addEventListener("click", () => {
     settings = null;
     readerKey = "";
@@ -224,15 +270,15 @@ function createJobAi({ getJob, editDescription }) {
     }
   });
 
-  async function complete(messages, signal) {
-    if (!settings) throw new Error(t("Configure AI settings to translate this posting."));
+  async function complete(messages, signal, connection = settings) {
+    if (!connection) throw new Error(t("Configure AI settings to translate this posting."));
     const headers = { "Content-Type": "application/json" };
-    if (settings.key) headers.Authorization = `Bearer ${settings.key}`;
+    if (connection.key) headers.Authorization = `Bearer ${connection.key}`;
     let response;
     try {
-      response = await fetch(settings.endpoint.href, {
+      response = await fetch(connection.endpoint.href, {
         method: "POST", headers,
-        body: JSON.stringify({ model: settings.model, stream: false, messages }),
+        body: JSON.stringify({ model: connection.model, stream: false, messages }),
         signal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer"
       });
     } catch (error) {
@@ -249,6 +295,7 @@ function createJobAi({ getJob, editDescription }) {
   }
 
   document.addEventListener("languagechange", () => {
+    cancelTest();
     resetResult();
     refresh();
     updateKeyHelp();

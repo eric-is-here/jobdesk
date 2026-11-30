@@ -2,6 +2,11 @@
 
 const languageNames = { "zh-Hant": "繁體中文", en: "English", "zh-Hans": "简体中文" };
 const translations = {
+  "Test connection": ["測試連線", "测试连接"],
+  "Testing connection…": ["正在測試連線…", "正在测试连接…"],
+  "Connection successful. The selected model returned text.": ["連線成功，所選模型已回傳文字。", "连接成功，所选模型已返回文字。"],
+  "The test sends a short prompt to the selected model and may use API credits.": ["測試會向所選模型傳送簡短提示，可能使用 API 額度。", "测试会向所选模型发送简短提示，可能使用 API 额度。"],
+  "No reliable job details were found. Existing details were kept. Open the original and paste the responsibilities and requirements.": ["未找到可靠的工作內容，已保留原有資料。請開啟原始網頁，貼上工作職責及入職要求。", "未找到可靠的工作内容，已保留原有资料。请打开原始网页，粘贴工作职责及入职要求。"],
   "Jobdesk — Job link workspace": ["Jobdesk — 求職工作台", "Jobdesk — 求职工作台"],
   "Language": ["語言", "语言"],
   "Saved on this device": ["已儲存於此裝置", "已保存于此设备"],

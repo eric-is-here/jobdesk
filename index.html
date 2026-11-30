@@ -231,6 +231,9 @@
       <label for="reader-key">Jina Reader key (optional)</label><input id="reader-key" type="password" maxlength="4096" autocomplete="off" class="text-input" aria-describedby="reader-key-help">
       <p class="ai-privacy" id="reader-key-help">Used only for r.jina.ai when anonymous extraction is unavailable. Kept in this tab until reload or disconnect. Leave blank to keep the current Reader key.</p>
       <p class="form-message" id="ai-settings-message" role="status" hidden></p>
+      <div class="posting-actions"><button type="button" class="button secondary" id="ai-test">Test connection</button></div>
+      <p class="ai-privacy">The test sends a short prompt to the selected model and may use API credits.</p>
+      <p class="form-message" id="ai-test-message" role="status" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="button remove-button" id="ai-disconnect" hidden>Disconnect</button>
         <button type="button" class="button secondary" id="cancel-ai-settings">Cancel</button>
