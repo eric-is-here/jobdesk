@@ -65,8 +65,8 @@ function parseJobUrl(value) {
 
 function warnStorage() {
   element("local-badge").classList.add("temporary");
-  element("local-label").textContent = "Changes may not persist";
-  element("storage-note").textContent = "Browser storage is unavailable or full. Changes may not survive a reload.";
+  element("local-label").textContent = t("Changes may not persist");
+  element("storage-note").textContent = t("Browser storage is unavailable or full. Changes may not survive a reload.");
 }
 
 function loadJobs() {
@@ -89,6 +89,7 @@ function loadJobs() {
         company: typeof job.company === "string" ? job.company : "",
         location: typeof job.location === "string" ? job.location : "",
         description: typeof job.description === "string" ? job.description : kind === "sample" ? sampleJob.description : "",
+        bilingual: sanitizeBilingual(job.bilingual),
         notes: typeof job.notes === "string" ? job.notes : "",
         addedAt: typeof job.addedAt === "number" ? job.addedAt : null
       }];
@@ -103,8 +104,8 @@ function saveJobs() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(jobs));
     element("local-badge").classList.remove("temporary");
-    element("local-label").textContent = "Saved on this device";
-    element("storage-note").textContent = "Links and notes stay in this browser.";
+    element("local-label").textContent = t("Saved on this device");
+    element("storage-note").textContent = t("Links and notes stay in this browser.");
     return true;
   } catch {
     warnStorage();
@@ -113,7 +114,7 @@ function saveJobs() {
 }
 
 function domain(job) {
-  return job.kind === "sample" ? "Sample posting" : new URL(job.url).hostname.replace(/^www\./i, "");
+  return job.kind === "sample" ? t("Sample posting") : new URL(job.url).hostname.replace(/^www\./i, "");
 }
 
 function displayTitle(job) {
@@ -128,9 +129,9 @@ function displayTitle(job) {
       return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
     }
   } catch {
-    return `Job on ${domain(job)}`;
+    return t("Job on {domain}", { domain: domain(job) });
   }
-  return `Job on ${domain(job)}`;
+  return t("Job on {domain}", { domain: domain(job) });
 }
 
 function node(tag, className, text) {
@@ -154,7 +155,7 @@ function icon(name) {
 function renderList() {
   const query = searchInput.value.trim().toLowerCase();
   const matches = jobs.filter((job) =>
-    [displayTitle(job), job.company, job.location, domain(job), job.url].some((value) => value.toLowerCase().includes(query))
+    [displayTitle(job), job.company, job.location, domain(job), job.url, ...Object.values(job.bilingual ?? {}).flatMap((entry) => entry.rows.flatMap((row) => [row.label, row.original, row.translated]))].some((value) => value.toLowerCase().includes(query))
   );
   const currentFocus = document.activeElement?.closest(".job-item")?.dataset.url;
   const entries = document.createDocumentFragment();
@@ -180,58 +181,88 @@ function renderList() {
   list.replaceChildren(entries);
   focusTarget?.focus({ preventScroll: true });
   count.textContent = jobs.length;
-  count.setAttribute("aria-label", `${jobs.length} saved ${jobs.length === 1 ? "job" : "jobs"}`);
+  count.setAttribute("aria-label", t("{count} saved jobs", { count: jobs.length }));
   element("list-empty").hidden = matches.length > 0;
-  element("list-title").textContent = jobs.length ? "No matches" : "No saved jobs yet";
-  element("list-copy").textContent = jobs.length ? "Try a different title, company, or link." : "Your saved links will appear here.";
+  element("list-title").textContent = t(jobs.length ? "No matches" : "No saved jobs yet");
+  element("list-copy").textContent = t(jobs.length ? "Try a different title, company, or link." : "Your saved links will appear here.");
 }
 
 function renderDetails(job) {
   const details = node("dl", "detail-grid");
   const date = new Date(job.addedAt);
   const values = [
-    ["Company", job.company || "Not added"],
-    ["Location", job.location || "Not added"],
-    ["Saved", job.addedAt && !Number.isNaN(date.valueOf()) ? date.toLocaleDateString(undefined, { dateStyle: "medium" }) : "Unknown"],
+    ["Company", job.company || t("Not added")],
+    ["Location", job.location || t("Not added")],
+    ["Saved", job.addedAt && !Number.isNaN(date.valueOf()) ? date.toLocaleDateString(currentLanguage, { dateStyle: "medium" }) : t("Unknown")],
     ["Source", domain(job)]
   ];
 
   for (const [label, value] of values) {
     const group = node("div");
-    group.append(node("dt", "", label), node("dd", "", value));
+    group.append(node("dt", "", t(label)), node("dd", "", value));
     details.append(group);
   }
 
   const linkGroup = node("div", "detail-wide");
   const linkValue = node("dd");
-  const source = node("a", "", job.kind === "sample" ? "Open sample posting" : job.url);
+  const source = node("a", "", job.kind === "sample" ? t("Open sample posting") : job.url);
   source.href = job.url;
   source.target = "_blank";
   source.rel = "noopener noreferrer";
   linkValue.append(source);
-  linkGroup.append(node("dt", "", "Job link"), linkValue);
+  linkGroup.append(node("dt", "", t("Job link")), linkValue);
   details.append(linkGroup);
 
   const description = node("section", "notes-block description-block");
-  description.append(node("h4", "", "Job description"));
+  description.append(node("h4", "", t("Job description")));
   if (job.description) {
     description.append(node("p", "", job.description));
   } else {
     const fromSource = source.cloneNode();
     fromSource.className = "button secondary";
-    fromSource.append("Open original", icon("arrow-up"));
+    fromSource.append(t("Open original"), icon("arrow-up"));
     const addDescription = node("button", "button primary");
     addDescription.type = "button";
-    addDescription.append(icon("edit"), "Add job description");
+    addDescription.append(icon("edit"), t("Add job description"));
     addDescription.addEventListener("click", () => openEditor("description", addDescription));
     const actions = node("div", "posting-actions");
     actions.append(fromSource, addDescription);
-    description.append(node("p", "notes-placeholder", "No description saved. Open the original posting and paste its text here, even if the site blocks previews."), actions);
+    description.append(node("p", "notes-placeholder", t("No description saved. Open the original posting and paste its text here, even if the site blocks previews.")), actions);
   }
 
   const notes = node("section", "notes-block");
-  notes.append(node("h4", "", "Personal notes"), node("p", job.notes ? "" : "notes-placeholder", job.notes || "No notes yet."));
-  detailsView.replaceChildren(details, description, notes);
+  notes.append(node("h4", "", t("Personal notes")), node("p", job.notes ? "" : "notes-placeholder", job.notes || t("No notes yet.")));
+  const bilingual = node("section", "bilingual-section");
+  const translated = job.bilingual?.[currentLanguage];
+  if (translated) {
+    const table = node("table", "bilingual-table");
+    table.append(node("caption", "", t("Bilingual job details")));
+    const header = node("tr");
+    for (const label of [t("Field"), t("Original"), t("Translation ({language})", { language: languageNames[currentLanguage] })]) {
+      const cell = node("th", "", label);
+      cell.scope = "col";
+      header.append(cell);
+    }
+    const head = node("thead");
+    head.append(header);
+    const body = node("tbody");
+    for (const row of translated.rows) {
+      const line = node("tr");
+      const label = node("th", "", row.label);
+      label.scope = "row";
+      const originalText = node("td", "", row.original);
+      if (translated.sourceLanguage) originalText.lang = translated.sourceLanguage;
+      const translation = node("td", "", row.translated);
+      translation.lang = currentLanguage;
+      line.append(label, originalText, translation);
+      body.append(line);
+    }
+    table.append(head, body);
+    bilingual.append(table);
+  } else if (job.description) {
+    bilingual.append(node("p", "ai-privacy", t("Translation is not yet available in this language. Choose Organize & translate.")));
+  }
+  detailsView.replaceChildren(details, bilingual, description, notes);
 }
 
 function renderFrame(job) {
@@ -241,7 +272,7 @@ function renderFrame(job) {
   if (!job) return;
 
   const frame = node("iframe");
-  frame.title = `Website preview: ${displayTitle(job)}`;
+  frame.title = t("Website preview: {title}", { title: displayTitle(job) });
   frame.referrerPolicy = "no-referrer";
   frame.setAttribute("sandbox", job.kind === "sample" ? "" : "allow-scripts");
   frame.src = job.url;
@@ -255,11 +286,11 @@ function renderWebsite(job, visible) {
   const showFallback = visible && isExternal && !showFrame;
   element("posting-fallback").hidden = !showFallback;
   element("posting-actions").hidden = !visible || !isExternal;
-  element("posting-fallback-copy").textContent = mixedContent
+  element("posting-fallback-copy").textContent = t(mixedContent
     ? "This link uses HTTP and can’t be embedded on this secure page. Open the original to view it."
-    : "Some job sites block embedded previews. Open the original for the full posting, or try a preview here.";
+    : "Some job sites block embedded previews. Open the original for the full posting, or try a preview here.");
   frameToggle.hidden = mixedContent;
-  frameToggle.textContent = showFrame ? "Hide preview" : "Try embedded preview";
+  frameToggle.textContent = t(showFrame ? "Hide preview" : "Try embedded preview");
   frameToggle.setAttribute("aria-expanded", String(showFrame));
   element("frame-note").hidden = !showFrame || !isExternal;
   frameHost.hidden = !showFrame;
@@ -276,6 +307,7 @@ function renderPreview() {
     renderFrame(null);
     detailsView.replaceChildren();
     jobAi.refresh();
+    jobImporter.refresh();
     return;
   }
 
@@ -296,8 +328,9 @@ function renderPreview() {
 
   renderWebsite(selected, showWebsite);
   const frame = frameHost.querySelector("iframe");
-  if (frame) frame.title = `Website preview: ${title}`;
+  if (frame) frame.title = t("Website preview: {title}", { title });
   jobAi.refresh();
+  jobImporter.refresh();
 }
 
 function selectJob(job, revealPreview = false) {
@@ -316,7 +349,7 @@ function selectJob(job, revealPreview = false) {
 }
 
 function setMessage(text, error = false) {
-  addMessage.textContent = text;
+  addMessage.textContent = t(text);
   addMessage.hidden = !text;
   addMessage.classList.toggle("error", error);
   if (error) urlInput.setAttribute("aria-invalid", "true");
@@ -330,6 +363,7 @@ function addJob(job) {
   searchInput.value = "";
   setMessage(saved ? "Link saved." : "Link added for this session only.");
   selectJob(job, true);
+  if (job.kind !== "sample" && element("auto-extract").checked) jobImporter.extract(job);
 }
 
 addForm.addEventListener("submit", (event) => {
@@ -403,6 +437,16 @@ function openEditor(field = "title", trigger = document.activeElement) {
 let editorTrigger = null;
 editButton.addEventListener("click", () => openEditor());
 const jobAi = createJobAi({ getJob: () => selected, editDescription: () => openEditor("description") });
+const jobImporter = createJobImporter({
+  getJob: () => selected,
+  ai: jobAi,
+  onSave: () => {
+    const saved = saveJobs();
+    renderList();
+    renderPreview();
+    return saved;
+  }
+});
 
 for (const id of ["close-editor", "cancel-editor"]) {
   element(id).addEventListener("click", () => dialog.close());
@@ -416,6 +460,10 @@ dialog.addEventListener("close", () => {
 editForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!editing) return;
+  if (["title", "company", "location", "description"].some((key) => editing[key] !== editFields[key].value.trim())) {
+    jobImporter.cancel();
+    editing.bilingual = {};
+  }
   for (const [key, field] of Object.entries(editFields)) editing[key] = field.value.trim();
   if (!saveJobs()) setMessage("Changes apply for this session only.");
   else setMessage("");
@@ -436,6 +484,7 @@ element("keep-job").addEventListener("click", () => {
 });
 element("confirm-remove").addEventListener("click", () => {
   if (!editing) return;
+  jobImporter.cancel();
   jobs = jobs.filter((job) => job !== editing);
   const saved = saveJobs();
   dialog.close();
@@ -445,5 +494,11 @@ element("confirm-remove").addEventListener("click", () => {
   urlInput.focus();
 });
 
+document.addEventListener("languagechange", () => {
+  setMessage("");
+  renderList();
+  renderPreview();
+  if (element("local-badge").classList.contains("temporary")) warnStorage();
+});
 renderList();
 renderPreview();

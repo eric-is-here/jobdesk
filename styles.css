@@ -28,6 +28,19 @@ a { color: var(--green); }
 .topbar { height: 69px; background: #fafbf8; border-bottom: 1px solid #e3e8df; }
 .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
+.topbar-actions .language-select { width: auto; max-width: 135px; flex: none; }
+.topbar-actions .button { flex: none; white-space: nowrap; }
+.check-label { display: flex; align-items: center; gap: 7px; line-height: 1.5; }
+.check-label input { accent-color: var(--green); }
+.import-toolbar { display: grid; gap: 9px; padding: 14px 20px 0; }
+.bilingual-section { margin-top: 16px; }
+.bilingual-table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; font-size: 14px; line-height: 1.6; }
+.bilingual-table caption { text-align: left; font-size: 16px; font-weight: 700; padding-bottom: 10px; }
+.bilingual-table th, .bilingual-table td { padding: 12px; vertical-align: top; text-align: left; border-bottom: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bilingual-table th { background: #f2f7f0; font-weight: 650; }
+.bilingual-table th:first-child { width: 22%; }
+.bilingual-table td:last-child { background: #fbfcf9; }
+.bilingual-table tr:last-child td, .bilingual-table tbody tr:last-child th { border-bottom: 0; }
 .brand { display: inline-flex; align-items: center; font-weight: 750; letter-spacing: -.055em; font-size: 24px; line-height: 1; }
 .brand-mark { display: grid; place-items: center; width: 37px; height: 37px; margin-right: 11px; border-radius: 10px; background: var(--green); color: var(--white); }
 .brand-mark .icon { width: 20px; height: 20px; }
@@ -171,7 +184,12 @@ textarea.text-input { resize: vertical; min-height: 85px; }
 
 @media (max-width: 680px) {
   .container { width: calc(100% - 28px); }
-  .topbar { height: 60px; }
+  .topbar { height: auto; min-height: 60px; }
+  .topbar-inner { flex-wrap: wrap; padding-block: 10px; }
+  .topbar-actions { flex-wrap: wrap; }
+  .topbar .local-badge { display: none; }
+  .topbar .local-badge.temporary { display: inline-flex; }
+  .bilingual-table th, .bilingual-table td { padding: 8px; font-size: 13px; }
   .brand { font-size: 22px; }
   .brand-mark { width: 33px; height: 33px; }
   .local-badge { font-size: 11px; padding: 6px 8px; }

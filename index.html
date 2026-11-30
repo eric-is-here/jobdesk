@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,7 +8,9 @@
   <title>Jobdesk — Job link workspace</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./i18n.js" defer></script>
   <script src="./ai.js" defer></script>
+  <script src="./importer.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -36,6 +38,11 @@
     <div class="container topbar-inner">
       <div class="brand"><span class="brand-mark"><svg class="icon"><use href="#case"/></svg></span>Jobdesk<span class="brand-period">.</span></div>
       <div class="topbar-actions">
+        <select id="language" class="text-input language-select" aria-label="Language">
+          <option value="zh-Hant">繁體中文</option>
+          <option value="en">English</option>
+          <option value="zh-Hans">简体中文</option>
+        </select>
         <span class="local-badge" id="local-badge"><svg class="icon"><use href="#monitor"/></svg><span id="local-label">Saved on this device</span></span>
         <button type="button" class="button secondary" id="ai-settings"><svg class="icon"><use href="#sparkles"/></svg>AI settings</button>
       </div>
@@ -63,6 +70,8 @@
               <input id="job-url" name="url" type="text" inputmode="url" placeholder="https://company.com/careers/…" autocomplete="off" spellcheck="false" aria-describedby="add-message" required>
             </div>
             <button class="button primary add-button" type="submit"><svg class="icon"><use href="#plus"/></svg>Save link</button>
+            <label class="check-label"><input id="auto-extract" type="checkbox" checked>Auto-extract new links</label>
+            <p class="ai-privacy">Extraction sends the public job URL to Jina Reader when direct access fails. Translation sends extracted text to your configured AI provider.</p>
             <p class="form-message" id="add-message" role="status" hidden></p>
           </form>
         </div>
@@ -126,6 +135,14 @@
             <button type="button" class="view-tab" id="show-details" aria-controls="details-view" aria-pressed="false"><svg class="icon"><use href="#detail"/></svg>Details &amp; notes</button>
             <button type="button" class="view-tab" id="show-website" aria-controls="website-view" aria-pressed="false"><svg class="icon"><use href="#globe"/></svg>Website</button>
             <button type="button" class="view-tab" id="show-ai" aria-controls="ai-view" aria-pressed="false"><svg class="icon"><use href="#sparkles"/></svg>AI tools</button>
+          </div>
+          <div class="import-toolbar">
+            <div class="posting-actions">
+              <button type="button" class="button secondary" id="extract-job">Extract from website</button>
+              <button type="button" class="button secondary" id="translate-job">Organize &amp; translate</button>
+              <button type="button" class="button secondary" id="cancel-import" hidden>Cancel</button>
+            </div>
+            <p class="form-message" id="import-message" role="status" hidden></p>
           </div>
           <div class="website-view" id="website-view" hidden>
             <div class="frame-note" id="frame-note" hidden><svg class="icon"><use href="#info"/></svg><p>If the preview is blank or blocked, use <strong>Open original</strong> or <strong>Hide preview</strong>.</p></div>
@@ -207,10 +224,12 @@
     <form id="ai-settings-form" autocomplete="off">
       <div class="dialog-heading"><h2 id="ai-settings-heading">AI settings</h2><button type="button" id="close-ai-settings" class="icon-button" aria-label="Close AI settings"><svg class="icon"><use href="#close"/></svg></button></div>
       <p class="dialog-intro">Use an OpenAI-compatible Chat Completions API that allows requests from this site in a browser.</p>
-      <label for="ai-base-url">API base URL</label><input id="ai-base-url" type="url" inputmode="url" maxlength="2048" class="text-input" placeholder="https://your-provider.example/v1" spellcheck="false" required autofocus>
-      <label for="ai-model">Model ID</label><input id="ai-model" maxlength="200" class="text-input" placeholder="Model ID from your provider" spellcheck="false" required>
+      <label for="ai-base-url">API base URL</label><input id="ai-base-url" type="url" inputmode="url" maxlength="2048" class="text-input" placeholder="https://your-provider.example/v1" spellcheck="false" autofocus>
+      <label for="ai-model">Model ID</label><input id="ai-model" maxlength="200" class="text-input" placeholder="Model ID from your provider" spellcheck="false">
       <label for="ai-key">API key</label><input id="ai-key" type="password" maxlength="4096" autocomplete="off" class="text-input" aria-describedby="ai-key-help">
       <p class="ai-privacy" id="ai-key-help">Use a key intended for browser use. Jobdesk keeps it in this tab’s memory until reload or disconnect. Only enter a key for a provider and deployment you trust. A key is optional if the endpoint requires no authentication.</p>
+      <label for="reader-key">Jina Reader key (optional)</label><input id="reader-key" type="password" maxlength="4096" autocomplete="off" class="text-input" aria-describedby="reader-key-help">
+      <p class="ai-privacy" id="reader-key-help">Used only for r.jina.ai when anonymous extraction is unavailable. Kept in this tab until reload or disconnect. Leave blank to keep the current Reader key.</p>
       <p class="form-message" id="ai-settings-message" role="status" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="button remove-button" id="ai-disconnect" hidden>Disconnect</button>

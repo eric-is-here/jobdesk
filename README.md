@@ -6,7 +6,15 @@ Jobdesk is a personal workspace for saving and reviewing job postings. It runs o
 
 1. Paste a posting URL and choose **Save link**. Saved links appear in the left panel on desktop and above the preview on mobile.
 2. Select a saved job to see **Details & notes**. Use **Open original** for the full posting, or **Website → Try embedded preview** for sites that permit it. Some sites prohibit framing, so Jobdesk does not attempt an external preview by default.
-3. Copy the text from the original posting and choose **Add job description** to save it. Use **Edit job** to record the title, company, location, or personal notes. Saved text remains readable even if the posting is removed. Jobdesk does not scrape external sites. Text previously saved in the combined notes field stays in **Personal notes**; move the posting text into **Job description** to use it with AI.
+3. New links are extracted automatically when **Auto-extract new links** is enabled. Extraction first tries the source website, including structured `JobPosting` data, then uses Jina Reader if direct browser access fails. **Extract from website** retries an existing link. Login requirements, bot protection, and Reader service limits can prevent extraction. You can paste the description through **Edit job** when needed.
+
+## Languages and bilingual details
+
+Traditional Chinese is the default interface language. The language selector also offers English and Simplified Chinese and remembers your choice. AI tools respond in the selected language.
+
+After extraction, a configured AI provider automatically organizes available details into a table with field, original excerpt, and translation columns. Rows cover the information present in the source, such as salary, responsibilities, requirements, benefits, and deadlines. **Organize & translate** works with pasted descriptions too. Switching languages creates a translation when a provider is connected, and cached translations remain available after reload. Editing source details clears translations so they can be regenerated.
+
+The public posting URL is sent to `r.jina.ai` when direct extraction fails. If anonymous reading requires authentication, enter an optional Jina Reader key in AI settings. That key is only sent to Jina Reader and stays in tab memory until reload or disconnect. Reader settings can be saved independently of AI settings. Translation sends extracted text to your chosen AI provider and may incur provider usage charges. Automatic extraction can be disabled with the checkbox.
 
 Links and notes are saved in this browser’s local storage. They aren’t uploaded to GitHub or synced across browsers or devices. Clearing site data removes them. Viewing a website preview sends a request to the posting site.
 
@@ -17,7 +25,7 @@ Links and notes are saved in this browser’s local storage. They aren’t uploa
 
 Requests go directly from your browser to the configured API. The provider must accept cross-origin requests (CORS) from the Jobdesk origin, including the `Content-Type` and, when used, `Authorization` headers. Browsers may also restrict access to local endpoints. If your provider requires server-side credentials or does not allow browser requests, use a trusted, authenticated gateway that supports browser access; GitHub Pages cannot proxy requests for you. Use a restricted, revocable key intended for browser use, not a shared or production secret.
 
-Settings and the API key stay in the tab's memory until reload or disconnect. On **Generate**, the provider receives the job description, saved title, company, location, and any experience entered for the request. The job URL and personal notes are excluded. Provider retention and charges depend on your provider. AI results and experience are not saved by Jobdesk.
+Settings and the API key stay in the tab's memory until reload or disconnect. On **Generate**, the provider receives the job description, saved title, company, location, and any experience entered for the request. Personal notes are excluded. Extracted text can include source URLs. Provider retention and charges depend on your provider. The bilingual table is saved with the job, while AI tool results and candidate experience stay in memory.
 
 ## Deploy to GitHub Pages
 
